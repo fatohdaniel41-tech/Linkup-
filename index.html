@@ -1,88 +1,82 @@
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LinkUp</title>
 <style>
-body{font-family:Arial;margin:0;background:#f0f2f5}
-header{background:#1877f2;color:#fff;padding:15px;font-size:24px;font-weight:bold;display:flex;justify-content:space-between}
-.card{background:#fff;margin:15px;padding:15px;border-radius:12px}
-input,textarea{width:100%;padding:12px;margin:6px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px}
-button{background:#1877f2;color:#fff;border:0;padding:12px 18px;border-radius:8px;font-weight:bold}
-.msg{background:#e4e6eb;padding:10px;border-radius:12px;margin:8px 0}
-.me{background:#1877f2;color:#fff;text-align:right}
-.post{border-top:1px solid #ddd;padding:10px 0}
+*{box-sizing:border-box;font-family:Arial}
+body{margin:0;background:#0f172a;color:white}
+#login{height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;text-align:center}
+.logo{font-size:52px;font-weight:bold}
+.logo span{color:#38bdf8}
+input{width:100%;max-width:340px;padding:15px;margin:8px;border:0;border-radius:12px;font-size:16px}
+button{background:#0284c7;color:white;border:0;padding:15px 25px;border-radius:12px;font-size:17px;font-weight:bold;cursor:pointer}
+#app{display:none;height:100vh;flex-direction:column}
+header{background:#1e293b;padding:16px;font-size:22px;font-weight:bold}
+#chat{flex:1;overflow:auto;padding:15px}
+.msg{max-width:80%;padding:12px;margin:8px 0;border-radius:15px;line-height:1.4}
+.me{background:#0284c7;margin-left:auto}
+.ai{background:#334155}
+#bar{display:flex;gap:8px;padding:10px;background:#1e293b}
+#bar input{flex:1;margin:0;max-width:none}
 </style>
 </head>
 <body>
-<header><span>LinkUp 🔗</span><button onclick="showAI()">🤖 AI</button></header>
 
-<div class="card" id="auth">
-<h2>Login / Sign Up</h2>
+<div id="login">
+<div class="logo">Link<span>Up</span> 🔗</div>
+<p>Connect. Chat. Grow.</p>
 <input id="name" placeholder="Your name">
 <input id="email" placeholder="Email">
-<input id="pass" type="password" placeholder="Password">
-<button onclick="login()">Enter LinkUp</button>
+<button onclick="enterApp()">Enter LinkUp</button>
 </div>
 
-<div id="app" style="display:none">
-<div class="card">
-<h3 id="welcome"></h3>
-<textarea id="postText" placeholder="What's on your mind?"></textarea>
-<button onclick="addPost()">Post</button>
-<div id="feed"></div>
+<div id="app">
+<header>LinkUp 🔗 <span id="user"></span></header>
+<div id="chat">
+<div class="msg ai">Hello 👋 I am LinkUp AI. Ask me anything.</div>
 </div>
-
-<div class="card" id="aiBox" style="display:none">
-<h3>LinkUp AI 🤖</h3>
-<div id="aiMsgs"></div>
-<input id="aiInput" placeholder="Ask AI anything...">
-<button onclick="askAI()">Send</button>
+<div id="bar">
+<input id="text" placeholder="Type message..." onkeydown="if(event.key=='Enter')send()">
+<button onclick="send()">Send</button>
 </div>
 </div>
 
 <script>
-let user=localStorage.getItem('linkupUser')||'';
-let posts=JSON.parse(localStorage.getItem('linkupPosts')||'[]');
-function clean(t){let d=document.createElement('div');d.textContent=t;return d.innerHTML}
-function login(){
-let n=document.getElementById('name').value.trim();
-if(!n)return alert('Enter your name');
-user=n;localStorage.setItem('linkupUser',user);start();
+function enterApp(){
+let n=document.getElementById('name').value.trim()||'Friend';
+document.getElementById('user').textContent='- '+n;
+document.getElementById('login').style.display='none';
+document.getElementById('app').style.display='flex';
 }
-function start(){
-if(!user)return;
-document.getElementById('auth').style.display='none';
-document.getElementById('app').style.display='block';
-document.getElementById('welcome').textContent='Welcome, '+user+' 👋';
-renderPosts();
+function add(t,c){
+let d=document.createElement('div');
+d.className='msg '+c;
+d.textContent=t;
+document.getElementById('chat').appendChild(d);
+document.getElementById('chat').scrollTop=999999;
 }
-function addPost(){
-let t=document.getElementById('postText').value.trim();if(!t)return;
-posts.unshift({user:user,text:t});localStorage.setItem('linkupPosts',JSON.stringify(posts));
-document.getElementById('postText').value='';renderPosts();
-}
-function renderPosts(){
-document.getElementById('feed').innerHTML=posts.map(p=>'<div class="post"><b>'+clean(p.user)+'</b><br>'+clean(p.text)+'</div>').join('');
-}
-function showAI(){document.getElementById('aiBox').style.display='block'}
-async function askAI(){
-let t=document.getElementById('aiInput').value.trim();if(!t)return;
-let box=document.getElementById('aiMsgs');
-box.innerHTML+='<div class="msg me">'+clean(t)+'</div>';
-document.getElementById('aiInput').value='';
-box.innerHTML+='<div class="msg" id="aiLoading">LinkUp AI: Thinking... 🤖</div>';
+async function send(){
+let box=document.getElementById('text');
+let t=box.value.trim();
+if(!t)return;
+box.value='';
+add(t,'me');
+add('Thinking... 🤖','ai');
+let last=document.getElementById('chat').lastChild;
 try{
-let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:genratecontent?key=let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_NEW_GEMINI_KEY',{
-method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({contents:[{parts:[{text:'You are LinkUp AI, friendly and short. Answer: '+t}]}]})
+let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_NEW_GEMINI_KEY',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({contents:[{parts:[{text:t}]}]})
 });
 let data=await res.json();
-let answer=data.candidates?.[0]?.content?.parts?.[0]?.text||'AI error, check key 🔑';
-document.getElementById('aiLoading').textContent='LinkUp AI: '+answer;
-}catch(e){document.getElementById('aiLoading').textContent='LinkUp AI: No internet / key error ❌'}
+last.textContent=data.candidates?.[0]?.content?.parts?.[0]?.text||'AI key not connected yet 🔑';
+}catch(e){
+last.textContent='No connection. Try again.';
 }
-start();
+}
 </script>
 </body>
 </html>
