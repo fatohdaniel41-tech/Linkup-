@@ -128,6 +128,7 @@ nav button.on{color:#c026d3}
 <input id="itemPrice" placeholder="Price, eg GH₵ 250">
 <input id="itemEmoji" placeholder="Emoji, eg 👟">
 <label>📷 Item Photo<input type="file" accept="image/*" onchange="chooseItemPhoto(event)"></label>
+<p id="itemStatus"></p>
 <img id="itemPreview" style="width:100%;border-radius:12px;display:none">
 <input id="itemLoc" placeholder="Location, eg Kumasi">
 <select id="itemCat"><option>Phones</option><option>Fashion</option><option>Electronics</option><option>Other</option></select>
@@ -234,7 +235,6 @@ let data=await res.json();
 if(!data.secure_url)throw new Error(data.error?data.error.message:'Upload failed');
 return data.secure_url;
 }
-
 async function signIn(){try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value)}catch(e){$('status').textContent=e.message}}
 async function signUp(){try{await auth.createUserWithEmailAndPassword($('email').value.trim(),$('password').value)}catch(e){$('status').textContent=e.message}}
 async function forgot(){
@@ -246,7 +246,6 @@ async function signOut(){
 if(me)await db.collection('users').doc(me.uid).set({online:false},{merge:true});
 await auth.signOut();location.reload();
 }
-
 auth.onAuthStateChanged(async user=>{
 me=user;
 if(!user){$('login').style.display='flex';$('app').style.display='none';
@@ -266,7 +265,6 @@ watchUsers();watchMarket();watchPosts();watchReels();watchStories();watchRequest
 $('chatBox').innerHTML='';addMsg('Hello '+myName+' 👋','ai');
 }catch(e){$('status').textContent=e.message}
 });
-
 function openPage(id){
 let cur=document.querySelector('.page.active');
 if(cur&&cur.id!=id)pageHistory.push(cur.id);
@@ -283,14 +281,12 @@ $('bar').style.display=last=='chatPage'?'flex':'none';
 function show(id,btn){openPage(id);
 document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));
 btn.classList.add('on')}
-
 function toggleNotifs(){let b=$('notifBtn');b.textContent=b.textContent=='On'?'Off':'On'}
 async function togglePrivacy(){
 myPrivacy=myPrivacy=='Public'?'Private':'Public';
 $('privacyBtn').textContent=myPrivacy;
 await db.collection('users').doc(me.uid).update({privacy:myPrivacy});
 }
-
 function watchUsers(){
 db.collection('users').onSnapshot(s=>{
 allUsers=[];s.forEach(doc=>allUsers.push({id:doc.id,...doc.data()}));
@@ -312,15 +308,14 @@ $('stories').innerHTML=list.map(s=>`
 <div>${s.photo?`<img src="${s.photo}">`:clean(s.emoji||'👤')}</div>
 <small>${clean(s.user)}</small></span>`).join('');
 }
-function addStory(e){
+async function addStory(e){
 let f=e.target.files[0];if(!f)return;
-compress(f,async data=>{
 try{
-await db.collection('stories').add({user:myName,uid:me.uid,photo:data,emoji:'',time:Date.now(),
+let url=await uploadCloud(f,'image');
+await db.collection('stories').add({user:myName,uid:me.uid,photo:url,emoji:'',time:Date.now(),
 createdAt:firebase.firestore.FieldValue.serverTimestamp()});
 alert('Story live ⭕');
 }catch(x){alert(x.message)}
-});
 e.target.value='';
 }
 async function addEmojiStory(){
@@ -338,7 +333,6 @@ let w=window.open('','_blank');
 w.document.write('<body style="margin:0;background:#000;text-align:center;color:#fff;font-family:Arial"><h2>'+clean(s.user)+'</h2><img src="'+s.photo+'" style="width:100%;max-height:85vh;object-fit:contain"></body>');
 }else alert(s.user+' story: '+(s.emoji||'⭕'));
 }
-
 function loadFriends(){
 let q=($('friendSearch').value||'').toLowerCase();
 let list=allUsers.filter(u=>u.id!=me.uid&&!myBlocked.includes(u.id)&&(u.name||'').toLowerCase().includes(q));
@@ -346,7 +340,7 @@ $('friends').innerHTML=list.length?list.map(u=>`
 <div class="card"><div>👤 <b>${clean(u.name||'Commander')}</b><br>
 <small>${u.online?'🟢 Online':'⚪ Offline'}</small></div>
 <span><button onclick="sendRequest('${u.id}')">${myFriends.includes(u.id)?'✅ Friends':'➕ Add'}</button>
-<button onclick="openPrivate('${u.id}')">💬</button>
+<button onclick="openPrivate('${u.id}')">💬 Chat</button>
 <button onclick="blockUser('${u.id}')">🚫</button></span></div>`).join(''):'No people found';
 }
 async function blockUser(uid){
@@ -404,7 +398,6 @@ await makeNotif(uid,myName+' accepted your friend request ✅');
 loadFriends();
 }catch(e){alert(e.message)}
 }
-
 function chatAI(){
 friend='AI';chatUid='';chatId='';
 if(stopMsgs){stopMsgs();stopMsgs=null}
@@ -413,6 +406,8 @@ $('chatBox').innerHTML='';addMsg('Ask me anything 🤖','ai');
 openPage('chatPage');
 }
 async function openPrivate(uid){
+if(!uid||uid=='undefined')return alert('Old item, seller chat not saved. Post item again 🛒');
+if(uid==me.uid)return alert('This is you / your item 😄');
 if(myBlocked.includes(uid))return alert('You blocked this person 🚫');
 friend=userName(uid);chatUid=uid;chatId=[me.uid,uid].sort().join('_');
 $('chatTitle').textContent='Chat with '+friend+' 💬';
@@ -423,6 +418,7 @@ if(stopMsgs)stopMsgs();
 stopMsgs=db.collection('privateChats').doc(chatId).collection('messages')
 .orderBy('createdAt').onSnapshot(s=>{
 $('chatBox').innerHTML='';
+if(s.empty)addMsg('Say hello to '+friend+' 👋','ai');
 s.forEach(d=>{let m=d.data(),div=document.createElement('div');
 div.className='msg '+(m.uid==me.uid?'me':'');
 div.innerHTML='<b>'+clean(m.name)+'</b>'+(m.text?'<br>'+clean(m.text):'')
@@ -440,14 +436,14 @@ await db.collection('privateChats').doc(chatId).collection('messages').add({
 createdAt:firebase.firestore.FieldValue.serverTimestamp()});
 await makeNotif(chatUid,myName+' messaged you 💬');
 }
-function sendPhoto(e){
+async function sendPhoto(e){
 let f=e.target.files[0];if(!f)return;
-compress(f,async data=>{
 try{
+let url=await uploadCloud(f,'image');
 if(friend=='AI')addMsg('📷 Photo sent','me');
-else await sendChat({text:'',photo:data});
+else await sendChat({text:'',photo:url});
 }catch(x){alert(x.message)}
-});
+e.target.value='';
 }
 async function toggleVoice(){
 if(recording){recorder.stop();return}
@@ -474,7 +470,9 @@ recorder.start();
 async function send(){
 let t=$('text').value.trim();if(!t)return;$('text').value='';
 try{
-if(friend!='AI'){await sendChat({text:t});return}
+if(friend!='AI'){
+if(!chatId)return alert('Tap 💬 Chat beside a friend first');
+await sendChat({text:t});return}
 }catch(e){return alert(e.message)}
 addMsg(t,'me');
 let last=addMsg('Thinking... 🤖','ai');
@@ -496,7 +494,7 @@ function toggleMute(){muted=!muted;$('muteBtn').textContent=muted?'🔇 Unmute':
 function toggleSpeaker(){speaker=!speaker;$('speakerBtn').textContent=speaker?'🔈 Speaker Off':'🔊 Speaker'}
 function endCall(){clearInterval(callTimer);$('callBox').style.display='none';
 addMsg('📞 Call ended: '+$('callTime').textContent,'ai')}
-  function watchMarket(){
+ function watchMarket(){
 db.collection('market').orderBy('createdAt','desc').onSnapshot(s=>{
 allMarket=[];s.forEach(d=>allMarket.push({id:d.id,...d.data()}));
 loadMarket();loadMine();
@@ -507,12 +505,13 @@ let q=($('marketSearch').value||'').toLowerCase(),cat=$('marketCat').value;
 let list=allMarket.filter(m=>(m.name||'').toLowerCase().includes(q)&&(!cat||m.category==cat));
 $('market').innerHTML=list.length?list.map(m=>`
 <div class="card"><div>
-${m.photo?`<img src="${m.photo}" style="width:100px;height:100px;object-fit:cover;border-radius:12px"><br>`:clean(m.emoji||'🛒')}
+${m.photo?`<img src="${m.photo}" style="width:140px;height:140px;object-fit:cover;border-radius:12px"><br>`:clean(m.emoji||'🛒')}
 <b>${clean(m.name)}</b><br><span class="price">${clean(m.price)}</span><br>
 <small>📍 ${clean(m.location||'Ghana')} • Seller: ${clean(m.seller)}</small></div>
-<span><button onclick="openPrivate('${m.uid}')">💬 Seller</button>
-<button onclick="buyItem('${m.id}')">Buy</button>
-${m.uid==me.uid?`<button onclick="deleteItem('${m.id}')">🗑️</button>`:''}
+<span>
+${m.uid==me.uid?`<button onclick="deleteItem('${m.id}')">🗑️ My Item</button>`
+:`<button onclick="openPrivate('${m.uid}')">💬 Chat Seller</button>
+<button onclick="buyItem('${m.id}')">Buy</button>`}
 </span></div>`).join(''):'No items found';
 }
 async function buyItem(id){
@@ -520,17 +519,23 @@ try{
 let m=allMarket.find(x=>x.id==id);if(!m)return;
 if(m.uid==me.uid)return alert('This is your item 🛒');
 await makeNotif(m.uid,myName+' wants to buy '+m.name+' 🛒');
-alert('Seller notified 🛒');
+openPrivate(m.uid);
 }catch(e){alert(e.message)}
 }
 async function deleteItem(id){
 try{if(confirm('Delete item?'))await db.collection('market').doc(id).delete()}
 catch(e){alert(e.message)}
 }
-function chooseItemPhoto(e){
+async function chooseItemPhoto(e){
 let f=e.target.files[0];if(!f)return;
-compress(f,data=>{itemPhotoData=data;
-$('itemPreview').src=data;$('itemPreview').style.display='block'});
+try{
+$('itemStatus').textContent='Uploading item photo... wait ⏳';
+itemPhotoData=await uploadCloud(f,'image');
+$('itemPreview').src=itemPhotoData;
+$('itemPreview').style.display='block';
+$('itemStatus').textContent='Item photo ready ✅';
+}catch(x){$('itemStatus').textContent='';alert(x.message)}
+e.target.value='';
 }
 async function addItem(){
 try{
@@ -541,11 +546,10 @@ emoji:$('itemEmoji').value.trim()||'🛒',photo:itemPhotoData,
 location:$('itemLoc').value.trim()||'Ghana',category:$('itemCat').value,
 seller:myName,uid:me.uid,
 createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-itemPhotoData='';$('itemPreview').style.display='none';
+itemPhotoData='';$('itemPreview').style.display='none';$('itemStatus').textContent='';
 openPage('marketPage');alert('Item live 🛒');
 }catch(e){alert(e.message)}
 }
-
 function watchPosts(){
 db.collection('posts').orderBy('createdAt','desc').onSnapshot(s=>{
 allPosts=[];s.forEach(d=>allPosts.push({id:d.id,...d.data()}));
@@ -580,10 +584,15 @@ createdAt:firebase.firestore.FieldValue.serverTimestamp()});
 btn.textContent='✅ Reported';btn.disabled=true;alert('Report sent ✅');
 }catch(e){alert(e.message)}
 }
-function choosePostPhoto(e){
+async function choosePostPhoto(e){
 let f=e.target.files[0];if(!f)return;
-compress(f,data=>{postPhotoData=data;
-$('postPreview').src=data;$('postPreview').style.display='block'});
+try{
+postPhotoData=await uploadCloud(f,'image');
+$('postPreview').src=postPhotoData;
+$('postPreview').style.display='block';
+alert('Post photo ready ✅');
+}catch(x){alert(x.message)}
+e.target.value='';
 }
 async function createPost(){
 try{
@@ -592,7 +601,7 @@ await db.collection('posts').add({user:myName,uid:me.uid,
 img:postPhotoData||$('postEmoji').value.trim()||'🔥',
 text:$('postText').value.trim(),likes:0,likedBy:[],comments:[],
 createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-$('postText').value='';postPhotoData='';
+$('postText').value='';postPhotoData='';$('postPreview').style.display='none';
 show('homePage',document.querySelectorAll('nav button')[0]);
 }catch(e){alert(e.message)}
 }
@@ -624,7 +633,6 @@ async function deletePost(id){
 try{if(confirm('Delete post?'))await db.collection('posts').doc(id).delete()}
 catch(e){alert(e.message)}
 }
-
 async function chooseReelVideo(e){
 let f=e.target.files[0];if(!f)return;
 try{
@@ -695,7 +703,6 @@ async function deleteReel(id){
 try{if(confirm('Delete reel?'))await db.collection('reels').doc(id).delete()}
 catch(e){alert(e.message)}
 }
-
 function watchNotifs(){
 db.collection('notifications').where('to','==',me.uid).onSnapshot(s=>{
 allNotifs=[];s.forEach(d=>allNotifs.push({id:d.id,...d.data()}));
@@ -721,9 +728,10 @@ q=q.toLowerCase().trim();
 if(!q)return $('results').innerHTML='Type to search';
 let a=allUsers.filter(u=>u.id!=me.uid&&(u.name||'').toLowerCase().includes(q))
 .map(u=>`<div class="card"><div>👤 ${clean(u.name)}</div>
-<button onclick="openPrivate('${u.id}')">Chat</button></div>`);
+<button onclick="openPrivate('${u.id}')">💬 Chat</button></div>`);
 let b=allMarket.filter(m=>(m.name||'').toLowerCase().includes(q))
-.map(m=>`<div class="card"><div>🛒 ${clean(m.name)} ${clean(m.price)}</div></div>`);
+.map(m=>`<div class="card"><div>🛒 ${clean(m.name)} ${clean(m.price)}</div>
+<button onclick="openPrivate('${m.uid}')">💬 Seller</button></div>`);
 let c=allPosts.filter(p=>(p.text||'').toLowerCase().includes(q))
 .map(p=>`<div class="card"><div>📝 ${clean(p.text)}</div></div>`);
 $('results').innerHTML=a.concat(b,c).join('')||'Nothing found 🔍';
@@ -739,13 +747,15 @@ ${m.photo?`<img src="${m.photo}" style="width:60px;height:60px;object-fit:cover;
 🛒 ${clean(m.name)} ${clean(m.price)}</div>
 <button onclick="deleteItem('${m.id}')">🗑️</button></div>`).join('')||'No items yet';
 }
-function changePhoto(e){
+async function changePhoto(e){
 let f=e.target.files[0];if(!f)return;
-compress(f,async data=>{
-$('pPhoto').src=data;$('pPhoto').style.display='block';$('pAvatar').style.display='none';
-await db.collection('users').doc(me.uid).update({photo:data});
+try{
+let url=await uploadCloud(f,'image');
+$('pPhoto').src=url;$('pPhoto').style.display='block';$('pAvatar').style.display='none';
+await db.collection('users').doc(me.uid).update({photo:url});
 alert('Photo saved 📷');
-});
+}catch(x){alert(x.message)}
+e.target.value='';
 }
 async function saveProfile(){
 try{
@@ -757,4 +767,4 @@ alert('Saved ✅');
 }
 </script>
 </body>
-</html>
+</html> 
