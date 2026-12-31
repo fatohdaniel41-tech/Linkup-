@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html>
-<head>
+<html><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LinkUp</title>
@@ -31,502 +30,171 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid 
 nav button{flex:1;background:#fff;color:#6d28d9;border-radius:0;padding:13px 2px}
 nav button.on{color:#c026d3}
 .price{color:#c026d3;font-weight:bold}
-.story{display:inline-block;text-align:center;margin:6px;cursor:pointer}
+.story{display:inline-block;text-align:center;margin:6px;cursor:pointer;vertical-align:top}
 .story div{font-size:38px;background:#f3e8ff;border:3px solid #a855f7;border-radius:50%;width:64px;height:64px;line-height:58px;overflow:hidden}
 .story img{width:100%;height:100%;object-fit:cover}
 #pPhoto{width:100px;height:100px;border-radius:50%;object-fit:cover;display:none}
 #callBox{display:none;position:fixed;inset:0;background:#faf5ff;z-index:99;text-align:center;padding-top:90px}
-</style>
-</head>
+.reel{background:#000;color:#fff;border-radius:18px;padding:15px;margin:12px 0;text-align:center}
+.reel video{width:100%;max-height:520px;border-radius:14px;background:#000}
+.reel .actions button{background:#2e1065;color:#fff}
+</style></head>
 <body>
-
 <div id="login">
-  <div class="logo">LinkUp</div>
-  <p>Connect with friends</p>
-  <input id="email" type="email" placeholder="Email">
-  <input id="password" type="password" placeholder="Password">
-  <button onclick="signIn()">Enter LinkUp</button><br>
-  <button onclick="signUp()">Create Account</button><br>
-  <button onclick="forgot()" style="background:none;color:#6d28d9">🔑 Forgot Password?</button>
-  <p id="status">Loading...</p>
+<div class="logo">LinkUp</div><p>Connect with friends</p>
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="signIn()">Enter LinkUp</button><br>
+<button onclick="signUp()">Create Account</button><br>
+<button onclick="forgot()" style="background:none;color:#6d28d9">🔑 Forgot Password?</button>
+<p id="status">Loading...</p>
 </div>
 
 <div id="app">
 <header>
-  <span><button onclick="goBack()">⬅️</button> LinkUp</span>
-  <span>
-    <button onclick="openPage('searchPage')">🔍</button>
-    <button onclick="openPage('chatPage')">💬</button>
-    <button onclick="openPage('notifPage')">🔔<span class="badge" id="badge"></span></button>
-    <button onclick="openPage('settingsPage')">⚙️</button>
-  </span>
+<span><button onclick="goBack()">⬅️</button> LinkUp</span>
+<span>
+<button onclick="openPage('reelsPage')">🎬</button>
+<button onclick="openPage('searchPage')">🔍</button>
+<button onclick="openPage('chatPage')">💬</button>
+<button onclick="openPage('notifPage')">🔔<span class="badge" id="badge"></span></button>
+<button onclick="openPage('settingsPage')">⚙️</button>
+</span>
 </header>
 
 <div id="homePage" class="page active">
-  <div id="stories"></div>
-  <h2>Home 🏠</h2>
-  <div id="feed">Loading posts...</div>
+<div>
+<span class="story" onclick="document.getElementById('storyFile').click()">
+<div>➕</div><small>Add Story</small></span>
+<span id="stories"></span>
+</div>
+<input id="storyFile" type="file" accept="image/*" style="display:none" onchange="addStory(event)">
+<button onclick="addEmojiStory()">😀 Emoji Story</button>
+<h2>Home 🏠</h2><div id="feed">Loading posts...</div>
+</div>
+
+<div id="reelsPage" class="page">
+<h2>Reels 🎬</h2>
+<input id="reelLink" placeholder="Video link mp4, or emoji eg 🔥">
+<label>🎬 Upload Video From Phone
+<input type="file" accept="video/*" onchange="chooseReelVideo(event)">
+</label>
+<p id="reelStatus"></p>
+<video id="reelPreview" controls style="width:100%;border-radius:12px;display:none"></video>
+<textarea id="reelText" placeholder="Caption..."></textarea>
+<button onclick="createReel()">Post Reel</button>
+<div id="reels">Loading reels...</div>
 </div>
 
 <div id="chatPage" class="page">
-  <h2 id="chatTitle">AI Chat 🤖</h2>
-  <button onclick="chatAI()">🤖 AI</button>
-  <button onclick="startCall('Voice Call 📞')">📞 Call</button>
-  <button onclick="startCall('Video Call 🎥')">🎥 Video</button>
-  <div id="chatBox"></div>
+<h2 id="chatTitle">AI Chat 🤖</h2>
+<button onclick="chatAI()">🤖 AI</button>
+<button onclick="startCall('Voice Call 📞')">📞 Call</button>
+<button onclick="startCall('Video Call 🎥')">🎥 Video</button>
+<div id="chatBox"></div>
 </div>
 
 <div id="friendsPage" class="page">
-  <h2>Friends 👥</h2>
-  <h3>📩 Requests</h3>
-  <div id="requestList"></div>
-  <h3>⭐ People You May Know</h3>
-  <input id="friendSearch" placeholder="Search friends..." oninput="loadFriends()">
-  <div id="friends"></div>
+<h2>Friends 👥</h2>
+<h3>📩 Requests</h3><div id="requestList"></div>
+<h3>⭐ People You May Know</h3>
+<input id="friendSearch" placeholder="Search friends..." oninput="loadFriends()">
+<div id="friends"></div>
 </div>
 
 <div id="postPage" class="page">
-  <h2>Create Post ➕</h2>
-  <input id="postEmoji" placeholder="Emoji, eg 🔥">
-  <label>📷 Choose photo
-    <input type="file" accept="image/*" onchange="choosePostPhoto(event)">
-  </label>
-  <img id="postPreview" style="width:100%;border-radius:12px;display:none">
-  <textarea id="postText" placeholder="Write caption..."></textarea>
-  <button onclick="createPost()">Post to Home</button>
+<h2>Create Post ➕</h2>
+<input id="postEmoji" placeholder="Emoji, eg 🔥">
+<label>📷 Choose photo<input type="file" accept="image/*" onchange="choosePostPhoto(event)"></label>
+<img id="postPreview" style="width:100%;border-radius:12px;display:none">
+<textarea id="postText" placeholder="Write caption..."></textarea>
+<button onclick="createPost()">Post to Home</button>
 </div>
 
 <div id="marketPage" class="page">
-  <h2>Market 🛒</h2>
-  <button onclick="openPage('sellPage')">➕ Sell Item</button>
-  <input id="marketSearch" placeholder="Search market..." oninput="loadMarket()">
-  <select id="marketCat" onchange="loadMarket()">
-    <option value="">All Categories</option>
-    <option>Phones</option><option>Fashion</option>
-    <option>Electronics</option><option>Other</option>
-  </select>
-  <div id="market"></div>
+<h2>Market 🛒</h2>
+<button onclick="openPage('sellPage')">➕ Sell Item</button>
+<input id="marketSearch" placeholder="Search market..." oninput="loadMarket()">
+<select id="marketCat" onchange="loadMarket()">
+<option value="">All Categories</option><option>Phones</option>
+<option>Fashion</option><option>Electronics</option><option>Other</option>
+</select>
+<div id="market"></div>
 </div>
 
 <div id="sellPage" class="page">
-  <h2>Sell Item 🛒</h2>
-  <input id="itemName" placeholder="Item name">
-  <input id="itemPrice" placeholder="Price, eg GH₵ 250">
-  <input id="itemEmoji" placeholder="Emoji, eg 👟">
-  <input id="itemLoc" placeholder="Location, eg Kumasi">
-  <select id="itemCat">
-    <option>Phones</option><option>Fashion</option>
-    <option>Electronics</option><option>Other</option>
-  </select>
-  <button onclick="addItem()">Post Item</button>
+<h2>Sell Item 🛒</h2>
+<input id="itemName" placeholder="Item name">
+<input id="itemPrice" placeholder="Price, eg GH₵ 250">
+<input id="itemEmoji" placeholder="Emoji, eg 👟">
+<label>📷 Item Photo<input type="file" accept="image/*" onchange="chooseItemPhoto(event)"></label>
+<img id="itemPreview" style="width:100%;border-radius:12px;display:none">
+<input id="itemLoc" placeholder="Location, eg Kumasi">
+<select id="itemCat"><option>Phones</option><option>Fashion</option><option>Electronics</option><option>Other</option></select>
+<button onclick="addItem()">Post Item</button>
 </div>
 
 <div id="searchPage" class="page">
-  <h2>Search 🔍</h2>
-  <input placeholder="Search people, posts, items..." oninput="doSearch(this.value)">
-  <div id="results">Type to search</div>
+<h2>Search 🔍</h2>
+<input placeholder="Search people, posts, items..." oninput="doSearch(this.value)">
+<div id="results">Type to search</div>
 </div>
 
 <div id="notifPage" class="page">
-  <h2>Notifications 🔔</h2>
-  <div id="notifs"></div>
-  <button onclick="clearNotifs()">Mark All Read</button>
+<h2>Notifications 🔔</h2><div id="notifs"></div>
+<button onclick="clearNotifs()">Mark All Read</button>
 </div>
 
 <div id="profilePage" class="page">
-  <h2>My Profile 👤</h2>
-  <div class="card"><div>
-    <img id="pPhoto">
-    <div id="pAvatar" style="font-size:55px">😎</div>
-    <b id="pName"></b>
-    <p id="pEmail"></p>
-    <p id="pBio"></p>
-    <p><b id="followers">0</b> Followers • <b id="following">0</b> Following</p>
-  </div></div>
-  <label>📷 Change Profile Photo
-    <input type="file" accept="image/*" onchange="changePhoto(event)">
-  </label>
-  <input id="editName" placeholder="Edit name">
-  <input id="editBio" placeholder="Bio">
-  <button onclick="saveProfile()">Save Profile</button>
-  <h3>My Posts</h3><div id="myPosts"></div>
-  <h3>My Market Items</h3><div id="myItems"></div>
+<h2>My Profile 👤</h2>
+<div class="card"><div>
+<img id="pPhoto"><div id="pAvatar" style="font-size:55px">😎</div>
+<b id="pName"></b><p id="pEmail"></p><p id="pBio"></p>
+<p><b id="followers">0</b> Followers • <b id="following">0</b> Following</p>
+</div></div>
+<label>📷 Change Profile Photo<input type="file" accept="image/*" onchange="changePhoto(event)"></label>
+<input id="editName" placeholder="Edit name">
+<input id="editBio" placeholder="Bio">
+<button onclick="saveProfile()">Save Profile</button>
+<h3>My Posts</h3><div id="myPosts"></div>
+<h3>My Market Items</h3><div id="myItems"></div>
 </div>
 
 <div id="settingsPage" class="page">
-  <h2>Settings ⚙️</h2>
-  <div class="card"><span>💜 Purple Theme</span><button>On</button></div>
-  <div class="card"><span>🔔 Notifications</span><button id="notifBtn" onclick="toggleNotifs()">On</button></div>
-  <div class="card"><span>🔒 Privacy</span><button id="privacyBtn" onclick="togglePrivacy()">Public</button></div>
-  <div class="card"><span>🔑 Password</span><button onclick="forgot()">Reset</button></div>
-  <h3>🚫 Blocked People</h3>
-  <div id="blockedList"></div>
-  <br><button onclick="signOut()" style="background:red">Log Out</button>
+<h2>Settings ⚙️</h2>
+<div class="card"><span>💜 Purple Theme</span><button>On</button></div>
+<div class="card"><span>🔔 Notifications</span><button id="notifBtn" onclick="toggleNotifs()">On</button></div>
+<div class="card"><span>🔒 Privacy</span><button id="privacyBtn" onclick="togglePrivacy()">Public</button></div>
+<div class="card"><span>🔑 Password</span><button onclick="forgot()">Reset</button></div>
+<h3>🚫 Blocked People</h3><div id="blockedList"></div>
+<br><button onclick="signOut()" style="background:red">Log Out</button>
 </div>
 
 <div id="bar">
-  <button id="voiceBtn" onclick="toggleVoice()">🎤</button>
-  <label style="background:#f3e8ff;color:#6d28d9;padding:11px;border-radius:12px">📷
-    <input type="file" accept="image/*" style="display:none" onchange="sendPhoto(event)">
-  </label>
-  <input id="text" placeholder="Type message..." onkeydown="if(event.key=='Enter')send()">
-  <button onclick="send()">Send</button>
+<button id="voiceBtn" onclick="toggleVoice()">🎤</button>
+<label style="background:#f3e8ff;color:#6d28d9;padding:11px;border-radius:12px">📷
+<input type="file" accept="image/*" style="display:none" onchange="sendPhoto(event)"></label>
+<input id="text" placeholder="Type message..." onkeydown="if(event.key=='Enter')send()">
+<button onclick="send()">Send</button>
 </div>
 
 <nav>
-  <button class="on" onclick="show('homePage',this)">🏠<br>Home</button>
-  <button onclick="show('friendsPage',this)">👥<br>Friends</button>
-  <button onclick="show('postPage',this)">➕<br>Post</button>
-  <button onclick="show('marketPage',this)">🛒<br>Market</button>
-  <button onclick="show('profilePage',this)">👤<br>Profile</button>
+<button class="on" onclick="show('homePage',this)">🏠<br>Home</button>
+<button onclick="show('friendsPage',this)">👥<br>Friends</button>
+<button onclick="show('postPage',this)">➕<br>Post</button>
+<button onclick="show('marketPage',this)">🛒<br>Market</button>
+<button onclick="show('profilePage',this)">👤<br>Profile</button>
 </nav>
 </div>
 
 <div id="callBox">
-  <div style="font-size:80px">👤</div>
-  <h2 id="callName">Calling</h2>
-  <p id="callTime">00:00</p>
-  <button id="muteBtn" onclick="toggleMute()">🎤 Mute</button>
-  <button id="speakerBtn" onclick="toggleSpeaker()">🔊 Speaker</button>
-  <button onclick="endCall()" style="background:red">📞 End</button>
+<div style="font-size:80px">👤</div>
+<h2 id="callName">Calling</h2><p id="callTime">00:00</p>
+<button id="muteBtn" onclick="toggleMute()">🎤 Mute</button>
+<button id="speakerBtn" onclick="toggleSpeaker()">🔊 Speaker</button>
+<button onclick="endCall()" style="background:red">📞 End</button>
 </div>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>
-firebase.initializeApp({
-  apiKey:"AIzaSyD5hjmubjjnRN4X0khRJefeBAJzfFEZSlM",
-  authDomain:"nova-orbit-d89f0.firebaseapp.com",
-  projectId:"nova-orbit-d89f0",
-  storageBucket:"nova-orbit-d89f0.firebasestorage.app",
-  messagingSenderId:"908117744691",
-  appId:"1:908117744691:web:e790e10dda1c1d83529746"
-});
-
-const auth=firebase.auth(), db=firebase.firestore();
-const $=id=>document.getElementById(id);
-
-let me=null, myName='Friend', myFriends=[], myBlocked=[], myPrivacy='Public';
-let allUsers=[], allMarket=[], allPosts=[], allNotifs=[];
-let chatId='', chatUid='', friend='AI', stopMsgs=null;
-let pageHistory=['homePage'], postPhotoData='';
-let callTimer=null, callSeconds=0, muted=false, speaker=false;
-let recorder=null, recChunks=[], recording=false;
-
-function clean(t){
-  let d=document.createElement('div');
-  d.textContent=t||'';
-  return d.innerHTML;
-}
-function userName(uid){
-  let u=allUsers.find(x=>x.id==uid);
-  return u ? (u.name||'Friend') : 'Friend';
-}
-function compress(file,cb){
-  let img=new Image();
-  img.onload=()=>{
-    let c=document.createElement('canvas');
-    let w=Math.min(600,img.width);
-    c.width=w; c.height=img.height*w/img.width;
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    cb(c.toDataURL('image/jpeg',.6));
-  };
-  img.src=URL.createObjectURL(file);
-}
-
-/* LOGIN */
-async function signIn(){
-  try{ await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value); }
-  catch(e){ $('status').textContent=e.message; }
-}
-async function signUp(){
-  try{ await auth.createUserWithEmailAndPassword($('email').value.trim(),$('password').value); }
-  catch(e){ $('status').textContent=e.message; }
-}
-async function forgot(){
-  let e=$('email').value.trim()||(me?me.email:'')||prompt('Write your email');
-  if(!e)return;
-  try{
-    await auth.sendPasswordResetEmail(e);
-    alert('Reset link sent to '+e+' 📧');
-  }catch(x){ alert(x.message); }
-}
-async function signOut(){
-  if(me)await db.collection('users').doc(me.uid).set({online:false},{merge:true});
-  await auth.signOut();
-  location.reload();
-}
-
-auth.onAuthStateChanged(async user=>{
-  me=user;
-  if(!user){
-    $('login').style.display='flex';
-    $('app').style.display='none';
-    $('status').textContent='Login with your email + password';
-    return;
-  }
-  let ref=db.collection('users').doc(user.uid);
-  let snap=await ref.get();
-  if(!snap.exists){
-    await ref.set({name:'Commander',photo:'',bio:'',email:user.email,friends:[],blocked:[],privacy:'Public'});
-    snap=await ref.get();
-  }
-  let d=snap.data();
-  myName=d.name||'Commander';
-  myFriends=d.friends||[];
-  myBlocked=d.blocked||[];
-  myPrivacy=d.privacy||'Public';
-
-  $('pName').textContent=myName;
-  $('pEmail').textContent=user.email;
-  $('pBio').textContent=d.bio||'';
-  $('editName').value=myName;
-  $('editBio').value=d.bio||'';
-  $('privacyBtn').textContent=myPrivacy;
-  $('following').textContent=myFriends.length;
-
-  if(d.photo){
-    $('pPhoto').src=d.photo;
-    $('pPhoto').style.display='block';
-    $('pAvatar').style.display='none';
-  }
-  await ref.set({online:true},{merge:true});
-  $('login').style.display='none';
-  $('app').style.display='flex';
-
-  watchUsers(); watchMarket(); watchPosts();
-  watchRequests(); watchNotifs(); loadBlocked();
-
-  $('chatBox').innerHTML='';
-  addMsg('Hello '+myName+' 👋 Tap Friends for real chat, or ask AI here.','ai');
-});
-
-/* NAVIGATION */
-function openPage(id){
-  let cur=document.querySelector('.page.active');
-  if(cur&&cur.id!=id)pageHistory.push(cur.id);
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  $(id).classList.add('active');
-  $('bar').style.display=id=='chatPage'?'flex':'none';
-}
-function goBack(){
-  let last=pageHistory.pop()||'homePage';
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  $(last).classList.add('active');
-  $('bar').style.display=last=='chatPage'?'flex':'none';
-}
-function show(id,btn){
-  openPage(id);
-  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on');
-}
-
-/* SETTINGS */
-function toggleNotifs(){
-  let btn=$('notifBtn');
-  btn.textContent=btn.textContent=='On'?'Off':'On';
-}
-async function togglePrivacy(){
-  myPrivacy=myPrivacy=='Public'?'Private':'Public';
-  $('privacyBtn').textContent=myPrivacy;
-  await db.collection('users').doc(me.uid).update({privacy:myPrivacy});
-}
-
-/* FRIENDS */
-function watchUsers(){
-  db.collection('users').onSnapshot(s=>{
-    allUsers=[];
-    s.forEach(doc=>allUsers.push({id:doc.id,...doc.data()}));
-    $('followers').textContent=allUsers.filter(u=>(u.friends||[]).includes(me.uid)).length;
-    loadFriends(); loadStories(); loadBlocked();
-  });
-}
-function loadStories(){
-  $('stories').innerHTML=allUsers
-  .filter(u=>u.id!=me.uid&&!myBlocked.includes(u.id))
-  .map(u=>`<span class="story" onclick="openPrivate('${u.id}')">
-    <div>${u.photo?`<img src="${u.photo}">`:'👤'}</div>
-    <small>${clean(u.name||'Friend')}</small></span>`).join('');
-}
-function loadFriends(){
-  let q=($('friendSearch').value||'').toLowerCase();
-  let list=allUsers.filter(u=>u.id!=me.uid&&!myBlocked.includes(u.id)&&(u.name||'').toLowerCase().includes(q));
-  $('friends').innerHTML=list.length?list.map(u=>`
-    <div class="card">
-      <div>👤 <b>${clean(u.name||'Commander')}</b><br>
-      <small>${u.online?'🟢 Online':'⚪ Offline'}</small></div>
-      <span>
-        <button onclick="sendRequest('${u.id}')">${myFriends.includes(u.id)?'✅ Friends':'➕ Add'}</button>
-        <button onclick="openPrivate('${u.id}')">💬</button>
-        <button onclick="blockUser('${u.id}')">🚫</button>
-      </span>
-    </div>`).join(''):'No people found';
-}
-async function blockUser(uid){
-  if(!confirm('Block '+userName(uid)+'?'))return;
-  if(!myBlocked.includes(uid))myBlocked.push(uid);
-  await db.collection('users').doc(me.uid).update({blocked:myBlocked});
-  loadFriends(); loadStories(); loadBlocked(); loadFeed();
-  alert(userName(uid)+' blocked 🚫');
-}
-async function unblockUser(uid){
-  myBlocked=myBlocked.filter(x=>x!=uid);
-  await db.collection('users').doc(me.uid).update({blocked:myBlocked});
-  loadFriends(); loadStories(); loadBlocked(); loadFeed();
-}
-function loadBlocked(){
-  let list=allUsers.filter(u=>myBlocked.includes(u.id));
-  $('blockedList').innerHTML=list.length?list.map(u=>`
-    <div class="card"><span>🚫 ${clean(u.name||'Friend')}</span>
-    <button onclick="unblockUser('${u.id}')">Unblock</button></div>`).join('')
-    :'No blocked people';
-}
-async function makeNotif(uid,text){
-  if(!uid||uid==me.uid)return;
-  await db.collection('notifications').add({
-    to:uid,text:text,read:false,
-    createdAt:firebase.firestore.FieldValue.serverTimestamp()
-  });
-}
-async function sendRequest(uid){
-  if(myFriends.includes(uid))return alert('Already friends ✅');
-  await db.collection('friendRequests').doc(me.uid+'_'+uid).set({
-    from:me.uid,fromName:myName,to:uid,status:'pending',
-    createdAt:firebase.firestore.FieldValue.serverTimestamp()
-  });
-  await makeNotif(uid,myName+' sent you a friend request 👥');
-  alert('Request sent 📩');
-}
-function watchRequests(){
-  db.collection('friendRequests')
-  .where('to','==',me.uid).where('status','==','pending')
-  .onSnapshot(s=>{
-    $('requestList').innerHTML=s.empty?'No requests':'';
-    s.forEach(d=>{
-      let r=d.data();
-      $('requestList').innerHTML+=`
-      <div class="card"><b>${clean(r.fromName)}</b>
-      <span>
-        <button onclick="acceptRequest('${d.id}','${r.from}')">✅ Accept</button>
-        <button onclick="declineRequest('${d.id}')">❌</button>
-      </span></div>`;
-    });
-  });
-}
-async function declineRequest(id){
-  await db.collection('friendRequests').doc(id).update({status:'declined'});
-}
-async function acceptRequest(id,uid){
-  await db.collection('friendRequests').doc(id).update({status:'accepted'});
-  if(!myFriends.includes(uid))myFriends.push(uid);
-  await db.collection('users').doc(me.uid).update({friends:myFriends});
-  $('following').textContent=myFriends.length;
-  await makeNotif(uid,myName+' accepted your friend request ✅');
-  loadFriends();
-}
-
-/* CHAT + AI */
-function chatAI(){
-  friend='AI'; chatUid=''; chatId='';
-  if(stopMsgs){stopMsgs();stopMsgs=null;}
-  $('chatTitle').textContent='AI Chat 🤖';
-  $('chatBox').innerHTML='';
-  addMsg('Ask me anything 🤖','ai');
-  openPage('chatPage');
-}
-async function openPrivate(uid){
-  if(myBlocked.includes(uid))return alert('You blocked this person 🚫');
-  friend=userName(uid); chatUid=uid;
-  chatId=[me.uid,uid].sort().join('_');
-  await db.collection('privateChats').doc(chatId).set({participants:[me.uid,uid]},{merge:true});
-  $('chatTitle').textContent='Chat with '+friend+' 💬';
-  openPage('chatPage');
-  if(stopMsgs)stopMsgs();
-  stopMsgs=db.collection('privateChats').doc(chatId)
-  .collection('messages').orderBy('createdAt')
-  .onSnapshot(s=>{
-    $('chatBox').innerHTML='';
-    s.forEach(d=>{
-      let m=d.data(), div=document.createElement('div');
-      div.className='msg '+(m.uid==me.uid?'me':'');
-      div.innerHTML='<b>'+clean(m.name)+'</b>'
-        +(m.text?'<br>'+clean(m.text):'')
-        +(m.photo?'<br><img src="'+m.photo+'">':'')
-        +(m.audio?'<br><audio controls src="'+m.audio+'"></audio>':'')
-        +(m.uid==me.uid?' ✓✓':'');
-      $('chatBox').appendChild(div);
-    });
-  });
-}
-function addMsg(t,c){
-  let d=document.createElement('div');
-  d.className='msg '+c; d.textContent=t;
-  $('chatBox').appendChild(d);
-  return d;
-}
-async function sendChat(data){
-  await db.collection('privateChats').doc(chatId).collection('messages').add({
-    ...data,uid:me.uid,name:myName,
-    createdAt:firebase.firestore.FieldValue.serverTimestamp()
-  });
-  await makeNotif(chatUid,myName+' messaged you 💬');
-}
-function sendPhoto(e){
-  let f=e.target.files[0]; if(!f)return;
-  compress(f,async data=>{
-    if(friend=='AI')addMsg('📷 Photo sent','me');
-    else await sendChat({text:'',photo:data});
-  });
-}
-async function toggleVoice(){
-  if(recording){recorder.stop();return;}
-  try{
-    let stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    recorder=new MediaRecorder(stream);
-    recChunks=[]; recording=true;
-    $('voiceBtn').textContent='⏹️';
-    recorder.ondataavailable=e=>recChunks.push(e.data);
-    recorder.onstop=()=>{
-      recording=false;
-      stream.getTracks().forEach(t=>t.stop());
-      $('voiceBtn').textContent='🎤';
-      let blob=new Blob(recChunks,{type:'audio/webm'});
-      if(blob.size>700000)return alert('Voice too long 🎤');
-      let reader=new FileReader();
-      reader.onload=async()=>{
-        if(friend=='AI')addMsg('🎤 Voice note sent','me');
-        else await sendChat({text:'🎤 Voice note',audio:reader.result});
-      };
-      reader.readAsDataURL(blob);
-    };
-    recorder.start();
-  }catch(e){ alert('Allow microphone 🎤'); }
-}
-async function send(){
-  let t=$('text').value.trim(); if(!t)return;
-  $('text').value='';
-  if(friend!='AI'){ await sendChat({text:t}); return; }
-  addMsg(t,'me');
-  let last=addMsg('Thinking... 🤖','ai');
-  try{
-    let res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(
-      'You are LinkUp AI. Answer shortly. User: '+t));
-    last.textContent=await res.text();
-  }catch(e){ last.textContent='No connection.'; }
-}
-
-/* CALL */
-function startCall(type){
-  $('callName').textContent=type+' with '+friend;
-  $('callBox').style.display='block';
-  callSeconds=0; $('callTime').textContent='00:00';
-  clearInterval(callTimer);
-  callTimer=setInterval(()=>{
-    callSeconds++;
-    $('callTime').textContent=
-      String(Math.floor(callSeconds/60)).padStart(2,'0')+':'+
-      String(callSeconds%60).padS
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
@@ -556,6 +224,15 @@ c.width=w;c.height=img.height*w/img.width;
 c.getContext('2d').drawImage(img,0,0,c.width,c.height);
 cb(c.toDataURL('image/jpeg',.6))};
 img.src=URL.createObjectURL(file);
+}
+async function uploadCloud(file,type){
+let form=new FormData();
+form.append('file',file);
+form.append('upload_preset','linkup');
+let res=await fetch('https://api.cloudinary.com/v1_1/muucacip/'+type+'/upload',{method:'POST',body:form});
+let data=await res.json();
+if(!data.secure_url)throw new Error(data.error?data.error.message:'Upload failed');
+return data.secure_url;
 }
 
 async function signIn(){try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value)}catch(e){$('status').textContent=e.message}}
@@ -621,8 +298,6 @@ $('followers').textContent=allUsers.filter(u=>(u.friends||[]).includes(me.uid)).
 loadFriends();loadBlocked();
 },e=>alert(e.message));
 }
-
-/* STORIES */
 function watchStories(){
 db.collection('stories').orderBy('createdAt','desc').onSnapshot(s=>{
 allStories=[];s.forEach(d=>allStories.push({id:d.id,...d.data()}));
@@ -679,8 +354,7 @@ try{
 if(!confirm('Block '+userName(uid)+'?'))return;
 if(!myBlocked.includes(uid))myBlocked.push(uid);
 await db.collection('users').doc(me.uid).update({blocked:myBlocked});
-loadFriends();loadStories();loadBlocked();loadFeed();
-alert('Blocked 🚫');
+loadFriends();loadStories();loadBlocked();loadFeed();alert('Blocked 🚫');
 }catch(e){alert(e.message)}
 }
 async function unblockUser(uid){
@@ -809,7 +483,6 @@ let res=await fetch('https://text.pollinations.ai/'+encodeURIComponent('You are 
 last.textContent=await res.text();
 }catch(e){last.textContent='No connection.'}
 }
-
 function startCall(type){
 $('callName').textContent=type+' with '+friend;
 $('callBox').style.display='block';
@@ -823,7 +496,7 @@ function toggleMute(){muted=!muted;$('muteBtn').textContent=muted?'🔇 Unmute':
 function toggleSpeaker(){speaker=!speaker;$('speakerBtn').textContent=speaker?'🔈 Speaker Off':'🔊 Speaker'}
 function endCall(){clearInterval(callTimer);$('callBox').style.display='none';
 addMsg('📞 Call ended: '+$('callTime').textContent,'ai')}
- function watchMarket(){
+  function watchMarket(){
 db.collection('market').orderBy('createdAt','desc').onSnapshot(s=>{
 allMarket=[];s.forEach(d=>allMarket.push({id:d.id,...d.data()}));
 loadMarket();loadMine();
@@ -952,6 +625,18 @@ try{if(confirm('Delete post?'))await db.collection('posts').doc(id).delete()}
 catch(e){alert(e.message)}
 }
 
+async function chooseReelVideo(e){
+let f=e.target.files[0];if(!f)return;
+try{
+$('reelStatus').textContent='Uploading video... wait ⏳';
+let url=await uploadCloud(f,'video');
+$('reelLink').value=url;
+$('reelPreview').src=url;
+$('reelPreview').style.display='block';
+$('reelStatus').textContent='Video ready ✅ Now write caption + Post Reel';
+}catch(x){$('reelStatus').textContent='';alert(x.message)}
+e.target.value='';
+}
 function watchReels(){
 db.collection('reels').orderBy('createdAt','desc').onSnapshot(s=>{
 allReels=[];s.forEach(d=>allReels.push({id:d.id,...d.data()}));
@@ -981,7 +666,9 @@ await db.collection('reels').add({user:myName,uid:me.uid,
 link:$('reelLink').value.trim()||'🎬',text:$('reelText').value.trim(),
 likes:0,likedBy:[],comments:[],
 createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-$('reelLink').value='';$('reelText').value='';alert('Reel live 🎬');
+$('reelLink').value='';$('reelText').value='';
+$('reelPreview').style.display='none';$('reelStatus').textContent='';
+alert('Reel live 🎬');
 }catch(e){alert(e.message)}
 }
 async function likeReel(id){
@@ -1070,4 +757,4 @@ alert('Saved ✅');
 }
 </script>
 </body>
-</html> 
+</html>
