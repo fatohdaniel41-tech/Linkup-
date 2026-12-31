@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinkUp</title>
+<style>
+body{font-family:Arial;margin:0;background:#f0f2f5}
+header{background:#1877f2;color:#fff;padding:15px;font-size:24px;font-weight:bold;display:flex;justify-content:space-between}
+.card{background:#fff;margin:15px;padding:15px;border-radius:12px}
+input,textarea{width:100%;padding:12px;margin:6px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px}
+button{background:#1877f2;color:#fff;border:0;padding:12px 18px;border-radius:8px;font-weight:bold}
+.msg{background:#e4e6eb;padding:10px;border-radius:12px;margin:8px 0}
+.me{background:#1877f2;color:#fff;text-align:right}
+.post{border-top:1px solid #ddd;padding:10px 0}
+</style>
+</head>
+<body>
+<header><span>LinkUp 🔗</span><button onclick="showAI()">🤖 AI</button></header>
+
+<div class="card" id="auth">
+<h2>Login / Sign Up</h2>
+<input id="name" placeholder="Your name">
+<input id="email" placeholder="Email">
+<input id="pass" type="password" placeholder="Password">
+<button onclick="login()">Enter LinkUp</button>
+</div>
+
+<div id="app" style="display:none">
+<div class="card">
+<h3 id="welcome"></h3>
+<textarea id="postText" placeholder="What's on your mind?"></textarea>
+<button onclick="addPost()">Post</button>
+<div id="feed"></div>
+</div>
+
+<div class="card" id="aiBox" style="display:none">
+<h3>LinkUp AI 🤖</h3>
+<div id="aiMsgs"></div>
+<input id="aiInput" placeholder="Ask AI anything...">
+<button onclick="askAI()">Send</button>
+</div>
+</div>
+
+<script>
+let user=localStorage.getItem('linkupUser')||'';
+let posts=JSON.parse(localStorage.getItem('linkupPosts')||'[]');
+function clean(t){let d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function login(){
+let n=document.getElementById('name').value.trim();
+if(!n)return alert('Enter your name');
+user=n;localStorage.setItem('linkupUser',user);start();
+}
+function start(){
+if(!user)return;
+document.getElementById('auth').style.display='none';
+document.getElementById('app').style.display='block';
+document.getElementById('welcome').textContent='Welcome, '+user+' 👋';
+renderPosts();
+}
+function addPost(){
+let t=document.getElementById('postText').value.trim();if(!t)return;
+posts.unshift({user:user,text:t});localStorage.setItem('linkupPosts',JSON.stringify(posts));
+document.getElementById('postText').value='';renderPosts();
+}
+function renderPosts(){
+document.getElementById('feed').innerHTML=posts.map(p=>'<div class="post"><b>'+clean(p.user)+'</b><br>'+clean(p.text)+'</div>').join('');
+}
+function showAI(){document.getElementById('aiBox').style.display='block'}
+async function askAI(){
+let t=document.getElementById('aiInput').value.trim();if(!t)return;
+let box=document.getElementById('aiMsgs');
+box.innerHTML+='<div class="msg me">'+clean(t)+'</div>';
+document.getElementById('aiInput').value='';
+box.innerHTML+='<div class="msg" id="aiLoading">LinkUp AI: Thinking... 🤖</div>';
+try{
+let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:genratecontent?key=let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_NEW_GEMINI_KEY',{
+method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({contents:[{parts:[{text:'You are LinkUp AI, friendly and short. Answer: '+t}]}]})
+});
+let data=await res.json();
+let answer=data.candidates?.[0]?.content?.parts?.[0]?.text||'AI error, check key 🔑';
+document.getElementById('aiLoading').textContent='LinkUp AI: '+answer;
+}catch(e){document.getElementById('aiLoading').textContent='LinkUp AI: No internet / key error ❌'}
+}
+start();
+</script>
+</body>
+</html>
