@@ -31,6 +31,103 @@ header button{background:rgba(255,255,255,.2);box-shadow:none;border-radius:50%;
 nav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);box-shadow:0 -4px 20px rgba(124,58,237,.15);padding:6px;display:flex}
 nav button{flex:1;background:none;color:#6d28d9;box-shadow:none;border-radius:16px;padding:10px 2px}
 nav button.on{background:linear-gradient(90deg,#7c3aed,#c026d3);color:#fff}
+  function showMsgs(s){$('chatBox').innerHTML='';if(s.empty)addMsg('Say hello 👋','');
+s.forEach(x=>{let m=x.data(),div=document.createElement('div');div.className='msg '+(m.uid==me.uid?'me':'');
+div.innerHTML='<b>'+clean(m.name)+'</b>'+(m.text?'<br>'+clean(m.text):'')+(m.photo?'<br><img src="'+m.photo+'">':'')+(m.audio?'<br><audio controls src="'+m.audio+'"></audio>':'');
+$('chatBox').appendChild(div)})}
+function openGroups(){isGroup=true;chatId='';chatUid='';friend='Group';if(stopMsgs)stopMsgs();
+$('chatTitle').textContent='Group Chats 👥';openPage('chatPage');
+db.collection('groups').orderBy('createdAt','desc').onSnapshot(s=>{$('chatBox').innerHTML=s.empty?'No groups':'';
+s.forEach(x=>{let g=x.data();$('chatBox').innerHTML+=`<div class="card"><b>👥 ${clean(g.name)}</b><button onclick="openGroup('${x.id}',this.dataset.name)" data-name="${clean(g.name)}">Open</button></div>`})})}
+async function createGroup(){let name=prompt('Group name');if(!name)return;
+let ref=await db.collection('groups').add({name,uid:me.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});openGroup(ref.id,name)}
+function openGroup(id,name){isGroup=true;friend=name;chatId=id;chatUid='';$('chatTitle').textContent='👥 '+name;openPage('chatPage');
+if(stopMsgs)stopMsgs();stopMsgs=db.collection('groups').doc(id).collection('messages').orderBy('createdAt').onSnapshot(showMsgs)}
+async function openPrivate(uid){isGroup=false;if(!uid||uid=='undefined')return alert('Old item');
+if(uid==me.uid)return alert('This is you');friend=userName(uid);chatUid=uid;chatId=[me.uid,uid].sort().join('_');
+$('chatTitle').textContent='Chat with '+friend+' 💬';openPage('chatPage');
+await db.collection('privateChats').doc(chatId).set({participants:[me.uid,uid]},{merge:true});
+if(stopMsgs)stopMsgs();stopMsgs=db.collection('privateChats').doc(chatId).collection('messages').orderBy('createdAt').onSnapshot(showMsgs)}
+function addMsg(t,c){let d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chatBox').appendChild(d)}
+async function sendChat(data){await db.collection(isGroup?'groups':'privateChats').doc(chatId).collection('messages')
+.add({...data,uid:me.uid,name:myName,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+if(!isGroup)await makeNotif(chatUid,myName+' messaged you 💬')}
+async function sendPhoto(e){let f=e.target.files[0];if(!f||!chatId)return;let url=await uploadCloud(f,'image');await sendChat({text:'',photo:url})}
+async function toggleVoice(){if(recording){recorder.stop();return}if(!chatId)return alert('Open chat first');
+let stream=await navigator.mediaDevices.getUserMedia({audio:true});recorder=new MediaRecorder(stream);recChunks=[];recording=true;$('voiceBtn').textContent='⏹️';
+recorder.ondataavailable=e=>recChunks.push(e.data);
+recorder.onstop=()=>{recording=false;stream.getTracks().forEach(t=>t.stop());$('voiceBtn').textContent='🎤';
+let blob=new Blob(recChunks,{type:'audio/webm'});let r=new FileReader();
+r.onload=async()=>await sendChat({text:'🎤 Voice',audio:r.result});r.readAsDataURL(blob)};recorder.start()}
+async function send(){let t=$('text').value.trim();if(!t)return;if(!chatId)return alert('Open friend/group first');
+$('text').value='';await sendChat({text:t})}
+function startCall(type){$('callName').textContent=type+' with '+friend;$('callBox').style.display='block';callSeconds=0;
+clearInterval(callTimer);callTimer=setInterval(()=>{callSeconds++;$('callTime').textContent=callSeconds+'s'},1000)}
+function toggleMute(){muted=!muted;$('muteBtn').textContent=muted?'🔇':'🎤 Mute'}
+function toggleSpeaker(){speaker=!speaker;$('speakerBtn').textContent=speaker?'🔈':'🔊 Speaker'}
+function endCall(){clearInterval(callTimer);$('callBox').style.display='none'}
+function watchMarket(){db.collection('market').orderBy('createdAt','desc').onSnapshot(s=>{allMarket=[];s.forEach(x=>allMarket.push({id:x.id,...x.data()}));loadMarket();loadMine()})}
+function loadMarket(){if(!me)return;let q=($('marketSearch').value||'').toLowerCase(),cat=$('marketCat').value;
+$('market').innerHTML=allMarket.filter(m=>(m.name||'').toLowerCase().includes(q)&&(!cat||m.category==cat))
+.map(m=>`<div class="card"><div>${m.photo?`<img src="${m.photo}" style="width:140px;height:140px;object-fit:cover;border-radius:12px"><br>`:clean(m.emoji||'🛒')}
+<b>${clean(m.name)}</b><br><span class="price">${clean(m.price)}</span><br><small>${clean(m.location)} • ${clean(m.seller)}</small></div>
+<span>${m.uid==me.uid?`<button onclick="deleteItem('${m.id}')">🗑️</button>`:`<button onclick="openPrivate('${m.uid}')">💬</button> <button onclick="buyItem('${m.id}')">Buy</button>`}</span></div>`).join('')||'No items'}
+async function buyItem(id){let m=allMarket.find(x=>x.id==id);await makeNotif(m.uid,myName+' wants '+m.name);openPrivate(m.uid)}
+async function deleteItem(id){if(confirm('Delete?'))await db.collection('market').doc(id).delete()}
+async function chooseItemPhoto(e){let f=e.target.files[0];if(!f)return;$('itemStatus').textContent='Uploading...';
+itemPhotoData=await uploadCloud(f,'image');$('itemPreview').src=itemPhotoData;$('itemPreview').style.display='block';$('itemStatus').textContent='Ready ✅'}
+async function addItem(){await db.collection('market').add({name:$('itemName').value,price:$('itemPrice').value,emoji:$('itemEmoji').value||'🛒',photo:itemPhotoData,location:$('itemLoc').value||'Ghana',category:$('itemCat').value,seller:myName,uid:me.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+itemPhotoData='';openPage('marketPage')}
+function watchPosts(){db.collection('posts').orderBy('createdAt','desc').onSnapshot(s=>{allPosts=[];s.forEach(x=>allPosts.push({id:x.id,...x.data()}));loadFeed();loadMine()})}
+function loadFeed(){if(!me)return;$('feed').innerHTML=allPosts.filter(p=>!myBlocked.includes(p.uid)).map(p=>{
+let img=(p.img||'').startsWith('http')?`<img src="${p.img}" style="width:100%;border-radius:12px">`:`<div style="font-size:60px;text-align:center">${clean(p.img||'🔥')}</div>`;
+let liked=(p.likedBy||[]).includes(me.uid);
+return `<div class="post"><div class="postHead">${avatarHTML(p.user,userPic(p.uid,p.photo))}<b>${clean(p.user)}</b></div>${img}<p>${clean(p.text)}</p>
+<p>${(p.comments||[]).map(c=>'💬 '+clean(c)).join('<br>')}</p>
+<div class="actions"><button onclick="likePost('${p.id}')">${liked?'❤️':'🤍'} ${p.likes||0}</button>
+<button onclick="commentPost('${p.id}')">💬</button><button onclick="sharePost('${p.id}')">↗️</button>
+${p.uid==me.uid?`<button onclick="deletePost('${p.id}')">🗑️</button>`:`<button onclick="blockUser('${p.uid}')">🚫</button>`}</div></div>`}).join('')||'No posts'}
+async function choosePostPhoto(e){let f=e.target.files[0];if(!f)return;postPhotoData=await uploadCloud(f,'image');
+$('postPreview').src=postPhotoData;$('postPreview').style.display='block'}
+async function createPost(){await db.collection('posts').add({user:myName,uid:me.uid,photo:myPhoto,img:postPhotoData||$('postEmoji').value||'🔥',text:$('postText').value,likes:0,likedBy:[],comments:[],createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+postPhotoData='';show('homePage',document.querySelectorAll('nav button')[0])}
+async function likePost(id){let p=allPosts.find(x=>x.id==id),a=p.likedBy||[],l=a.includes(me.uid);
+a=l?a.filter(x=>x!=me.uid):[...a,me.uid];await db.collection('posts').doc(id).update({likedBy:a,likes:a.length})}
+async function commentPost(id){let c=prompt('Comment');if(!c)return;let p=allPosts.find(x=>x.id==id);
+await db.collection('posts').doc(id).update({comments:[...(p.comments||[]),myName+': '+c]})}
+async function sharePost(id){let p=allPosts.find(x=>x.id==id);if(navigator.share)navigator.share({text:p.text,url:location.href})}
+async function deletePost(id){if(confirm('Delete?'))await db.collection('posts').doc(id).delete()}
+async function chooseReelVideo(e){let f=e.target.files[0];if(!f)return;$('reelStatus').textContent='Uploading...';
+let url=await uploadCloud(f,'video');$('reelLink').value=url;$('reelPreview').src=url;$('reelPreview').style.display='block';$('reelStatus').textContent='Ready ✅'}
+function watchReels(){db.collection('reels').orderBy('createdAt','desc').onSnapshot(s=>{allReels=[];s.forEach(x=>allReels.push({id:x.id,...x.data()}));loadReels()})}
+function loadReels(){if(!me)return;$('reels').innerHTML=allReels.map(r=>{
+let media=(r.link||'').startsWith('http')?`<video src="${r.link}" controls loop></video>`:`<div style="font-size:90px">${clean(r.link)}</div>`;
+return `<div class="reel"><div class="postHead">${avatarHTML(r.user,userPic(r.uid,r.photo))}<b>${clean(r.user)}</b></div>${media}<p>${clean(r.text)}</p>
+<div class="actions"><button onclick="likeReel('${r.id}')">❤️ ${r.likes||0}</button><button onclick="commentReel('${r.id}')">💬</button>
+${r.uid==me.uid?`<button onclick="deleteReel('${r.id}')">🗑️</button>`:''}</div></div>`}).join('')||'No reels'}
+async function createReel(){await db.collection('reels').add({user:myName,uid:me.uid,photo:myPhoto,link:$('reelLink').value||'🎬',text:$('reelText').value,likes:0,likedBy:[],comments:[],createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert('Reel live 🎬')}
+async function likeReel(id){let r=allReels.find(x=>x.id==id),a=r.likedBy||[],l=a.includes(me.uid);
+a=l?a.filter(x=>x!=me.uid):[...a,me.uid];await db.collection('reels').doc(id).update({likedBy:a,likes:a.length})}
+async function commentReel(id){let c=prompt('Comment');if(!c)return;let r=allReels.find(x=>x.id==id);
+await db.collection('reels').doc(id).update({comments:[...(r.comments||[]),myName+': '+c]})}
+async function deleteReel(id){if(confirm('Delete?'))await db.collection('reels').doc(id).delete()}
+function watchNotifs(){db.collection('notifications').where('to','==',me.uid).onSnapshot(s=>{allNotifs=[];s.forEach(x=>allNotifs.push({id:x.id,...x.data()}));
+let u=allNotifs.filter(x=>!x.read).length;$('badge').textContent=u;$('badge').style.display=u?'inline':'none';
+$('notifs').innerHTML=allNotifs.map(n=>`<div class="card" onclick="openNotif('${n.id}')">🔔 ${clean(n.text)}</div>`).join('')||'None'})}
+async function openNotif(id){await db.collection('notifications').doc(id).update({read:true});openPage('friendsPage')}
+async function clearNotifs(){for(let n of allNotifs)await db.collection('notifications').doc(n.id).update({read:true})}
+function doSearch(q){q=q.toLowerCase();$('results').innerHTML=allUsers.filter(u=>(u.name||'').toLowerCase().includes(q))
+.map(u=>`<div class="card"><b>${clean(u.name)}</b><button onclick="openPrivate('${u.id}')">💬</button></div>`).join('')||'Nothing'}
+function loadMine(){if(!me)return;
+$('myPosts').innerHTML=allPosts.filter(p=>p.uid==me.uid).map(p=>`<div class="card"><span>${clean(p.text)}</span><button onclick="deletePost('${p.id}')">🗑️</button></div>`).join('')||'None';
+$('myItems').innerHTML=allMarket.filter(m=>m.uid==me.uid).map(m=>`<div class="card"><span>${clean(m.name)}</span><button onclick="deleteItem('${m.id}')">🗑️</button></div>`).join('')||'None'}
+async function changePhoto(e){let f=e.target.files[0];if(!f)return;let url=await uploadCloud(f,'image');myPhoto=url;
+$('pPhoto').src=url;$('pPhoto').style.display='block';$('pAvatar').style.display='none';
+await db.collection('users').doc(me.uid).update({photo:url});loadFeed();alert('Saved 📷')}
+async function saveProfile(){myName=$('editName').value||myName;
+await db.collection('users').doc(me.uid).set({name:myName,bio:$('editBio').value},{merge:true});
+$('pName').textContent=myName;$('pBio').textContent=$('editBio').value;alert('Saved ✅')}
+</script></body></html>
 .price{color:#c026d3;font-weight:bold}
 .story{display:inline-block;text-align:center;margin:6px;cursor:pointer;vertical-align:top}
 .story div{font-size:38px;background:#f3e8ff;border:3px solid #a855f7;border-radius:50%;width:64px;height:64px;line-height:58px;overflow:hidden}
